@@ -47,6 +47,7 @@ if [ "$(find "$WATCH_FOLDER_MOVIES" -type f -name "*.mp4" | wc -l)" -gt 0 ] || [
       query=$(curl -s "http://www.omdbapi.com/?apikey=$API_KEY&t=$format_name")
       echo "[INFO(pre_conversion.sh)] => API call: http://www.omdbapi.com/?apikey=$API_KEY&t=$format_name"
     else
+      query=$(curl -s "http://www.omdbapi.com/?apikey=$API_KEY&t=$format_name&y=$year")
       echo "[INFO(pre_conversion.sh)] => API call: http://www.omdbapi.com/?apikey=$API_KEY&t=$format_name&y=$year"
     fi
     imdb_id=$(echo "$query" | jq -r '.imdbID')
