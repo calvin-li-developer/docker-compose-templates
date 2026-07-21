@@ -19,6 +19,4 @@ services:
 networks:
   watchtower-network:
     name: watchtower-network
-
-
     external: false
