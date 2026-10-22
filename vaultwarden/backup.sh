@@ -20,16 +20,16 @@ mkdir -p "$target_dir/${version%%-*}"
 zip_file="$target_dir/${version%%-*}/vault-$current_date.tar.gz"
 
 echo "Backup compressed filename: $zip_file"
-sudo tar -czf "$zip_file" -C "$folder_path" $backup_paths
+tar -czf "$zip_file" -C "$folder_path" $backup_paths
 
 if [ "$(ls -1qAR $target_dir | grep 'vault-' | wc -l)" -gt $max_num_backups ]; then
     # Get the oldest file in the directory
     oldest_file="$(ls -1tR $target_dir | grep 'vault-' | tail -1 | awk '{print $NF}')"
     path_to_oldest_file=`find "$target_dir" -name "$oldest_file" -type f`
     echo "Backup tar files in $target_dir exceeded $max_num_backups"
-    echo "Oldest file removed is $oldest_file"
+    echo "Oldest file removed is $path_to_oldest_file"
     # Delete the oldest file
-    rm -f "$path_to_oldest_file"
+    rm -f "$path_to_oldest_file" || echo "Fail deleting oldest file"
 fi
 find "$target_dir" -type d -empty -print -delete
 
