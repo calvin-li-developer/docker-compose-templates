@@ -1,7 +1,8 @@
+name: dockhand
 services:
   socket-proxy:
     image: lscr.io/linuxserver/socket-proxy:latest
-    container_name: dockhand-socket-proxy
+    container_name: socket-proxy-4-dockhand
     deploy:
       resources:
         limits:
@@ -15,19 +16,19 @@ services:
       start_period: 15s
     read_only: true
     networks:
-      - socket-proxy
-    ports:
-      - 127.0.0.1:2375:2375
+      - socket-network
     tmpfs:
       - /run
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
+      - TZ=${TZ} #optional
       - ALLOW_START=1 #optional
       - ALLOW_STOP=1 #optional
       - ALLOW_RESTARTS=1 #optional
       - ALLOW_PAUSE=0 #optional
       - ALLOW_UNPAUSE=0 #optional
+      - ALLOW_LOGS=1
       - AUTH=1 #optional
       - BUILD=0 #optional
       - COMMIT=0 #optional
@@ -52,37 +53,51 @@ services:
       - SWARM=0 #optional
       - SYSTEM=1 #optional
       - TASKS=0 #optional
-      - TZ=$TZ #optional
       - VERSION=1 #optional
       - VOLUMES=1 #optional
 
   dockhand:
     image: fnsys/dockhand:latest
-    container_name: dockhand
+    container_name: ${APP_NAME}
     security_opt:
       - no-new-privileges:true
     depends_on:
       socket-proxy:
         condition: service_healthy
+    volumes:
+      - /home/ubuntu/docker/:/home/ubuntu/docker/
+      - ./config:/app/data
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
+      - STACKS_DIR=${STACKS_DIR}
       - DOCKER_HOST=tcp://socket-proxy:2375
       - SKIP_DF_COLLECTION=true
+    labels:
+      # Pangolin General Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.name=${PANGOLIN_PUBLIC_RESOURCE_NAME}
+      - pangolin.public-resources.${APP_NAME}.full-domain=${APP_SUBDOMAIN}.${BASE_DOMAIN}
+      - pangolin.public-resources.${APP_NAME}.policy=${PANGOLIN_PUBLIC_RESOURCE_POLICY}
+      - pangolin.public-resources.${APP_NAME}.mode=${PANGOLIN_PUBLIC_RESOURCE_MODE}
+      - pangolin.public-resources.${APP_NAME}.targets[0].method=http
+      - pangolin.public-resources.${APP_NAME}.targets[0].hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].port=${APP_PORT}
+      # Pangolin Healthcheck Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.mode=http
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.port=${APP_PORT}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.path=/
     networks:
-      - dockhand
-      - socket-proxy
+      - newt
+      - socket-network
     restart: unless-stopped
-    ports:
-      - 127.0.0.1:3000:3000
-    volumes:
-      - ./config:/app/data
-
 
 networks:
-  dockhand:
-    name: dockhand
-  socket-proxy:
-    name: socket-proxy
-    internal: true
+  newt:
+    name: newt-network
+    external: true
+
+  socket-network:
+    name: ${APP_NAME}-socket-network
+    external: false

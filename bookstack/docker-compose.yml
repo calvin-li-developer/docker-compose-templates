@@ -1,21 +1,22 @@
 services:
   bookstack:
-    image: lscr.io/linuxserver/bookstack
-    container_name: bookstack
-    networks:
-      - public
-      - private
+    image: lscr.io/linuxserver/bookstack:latest
+    container_name: ${APP_NAME}
     deploy:
       resources:
         limits:
           cpus: ${CPU}
           memory: ${MEMORY}
+    depends_on:
+      - bookstack_db
+      - bookstack_valkey
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
       - DOCKER_MODS=${DOCKER_MODS}
       - APP_TIMEZONE=${APP_TIMEZONE}
       - APP_URL="${APP_URL}"
+      - APP_KEY=${APP_KEY}
       - DB_HOST=bookstack-database
       - DB_USER=${MYSQL_USER}
       - DB_PASS=${MYSQL_PASSWORD}
@@ -24,32 +25,46 @@ services:
       - APP_PROXIES=${APP_PROXIES}
       - CACHE_DRIVER=${CACHE_DRIVER}
       - SESSION_DRIVER=${SESSION_DRIVER}
-      - REDIS_SERVERS=bookstack-valkey:6379:0
+      - REDIS_SERVERS=bookstack-valkey:6379:0:${VALKEY_PASSWORD}
       - APP_DEFAULT_DARK_MODE=${APP_DEFAULT_DARK_MODE}
       - LOG_FAILED_LOGIN_MESSAGE=${LOG_FAILED_LOGIN_MESSAGE}
       - SESSION_SECURE_COOKIE=${SESSION_SECURE_COOKIE}
       - SESSION_LIFETIME=${SESSION_LIFETIME}
     volumes:
       - ./config:/config
-    ports:
-      - ${BOOKSTACK_PORT}:80
+    labels:
+      # Pangolin General Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.name=${PANGOLIN_PUBLIC_RESOURCE_NAME}
+      - pangolin.public-resources.${APP_NAME}.full-domain=${APP_SUBDOMAIN}.${BASE_DOMAIN}
+      - pangolin.public-resources.${APP_NAME}.policy=${PANGOLIN_PUBLIC_RESOURCE_POLICY}
+      - pangolin.public-resources.${APP_NAME}.mode=${PANGOLIN_PUBLIC_RESOURCE_MODE}
+      - pangolin.public-resources.${APP_NAME}.targets[0].method=http
+      - pangolin.public-resources.${APP_NAME}.targets[0].hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].port=${APP_PORT}
+      # Pangolin Healthcheck Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.mode=tcp
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.port=${APP_PORT}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.path=/
+    networks:
+      - public
+      - private
+      - newt
     restart: unless-stopped
-    depends_on:
-      - bookstack_db
-      - bookstack_valkey
-  
+
   bookstack_valkey:
     image: valkey/valkey:alpine
     hostname: bookstack-valkey
     container_name: bookstack-valkey
+    command: [ "valkey-server", "--requirepass", "${VALKEY_PASSWORD}" ]
     volumes:
       - /etc/localtime:/etc/localtime:ro
     networks:
       - private
     restart: unless-stopped
-  
+
   bookstack_db:
-    image: lscr.io/linuxserver/mariadb:10.11.6
+    image: lscr.io/linuxserver/mariadb:11.8.8
     container_name: bookstack-database
     networks:
       - private
@@ -88,20 +103,6 @@ services:
       - ./config/log:/remotelogs/bookstack:ro
     restart: unless-stopped
 
-  bookstack_cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: bookstack-cloudflared
-    networks:
-      - public
-    restart: unless-stopped
-    read_only: true
-    volumes:
-      - ./cloudflared:/root/.cloudflared/
-    command: [ "tunnel","--config", "/root/.cloudflared/config.yml", "run", "${TUNNEL_ID}" ]
-    user: root
-    depends_on:
-      - bookstack
-
 # Networks public / private if not attached to host
 networks:
   public:
@@ -109,3 +110,6 @@ networks:
   private:
     name: ${APP_NAME}-private
     internal: true
+  newt:
+    name: newt-network
+    external: true

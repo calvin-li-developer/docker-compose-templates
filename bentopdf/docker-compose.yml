@@ -1,21 +1,42 @@
 services:
   bentopdf:
-    image: ghcr.io/alam00000/bentopdf:latest
-    container_name: bentopdf
+    image: ghcr.io/alam00000/bentopdf-simple:latest
+    container_name: ${APP_NAME}
     deploy:
       resources:
         limits:
           cpus: ${CPU}
           memory: ${MEMORY}
-    volumes:
-      - ./config/nginx.conf:/etc/nginx/nginx.conf:ro
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - DISABLE_IPV6=${DISABLE_IPV6}
+    labels:
+      # Pangolin General Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.name=${PANGOLIN_PUBLIC_RESOURCE_NAME}
+      - pangolin.public-resources.${APP_NAME}.full-domain=${APP_SUBDOMAIN}.${BASE_DOMAIN}
+      - pangolin.public-resources.${APP_NAME}.policy=${PANGOLIN_PUBLIC_RESOURCE_POLICY}
+      - pangolin.public-resources.${APP_NAME}.mode=${PANGOLIN_PUBLIC_RESOURCE_MODE}
+      - pangolin.public-resources.${APP_NAME}.targets[0].method=http
+      - pangolin.public-resources.${APP_NAME}.targets[0].hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].port=${APP_PORT}
+      # Pangolin Healthcheck Public Resource Config
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.hostname=${APP_NAME}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.mode=http
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.port=${APP_PORT}
+      - pangolin.public-resources.${APP_NAME}.targets[0].healthcheck.path=/
     networks:
       - private
+      - newt
     restart: unless-stopped
-
 
 # Networks public / private if not attached to host
 networks:
   private:
     name: ${APP_NAME}-private
+    enable_ipv6: false
     internal: true
+  newt:
+    name: newt-network
+    external: true
